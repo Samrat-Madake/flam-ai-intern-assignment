@@ -285,3 +285,27 @@ IndicBERT v2 used about 84% fewer Hindi tokens, 92% fewer Kannada tokens, and 93
 **Result.** The existing log records seven distinct preempted sequences in the original run. It gives no breakdown by cause. The predicted KV-related counts are about seven without the active-request cap and about zero with it. The paired rerun is pending.
 
 **Revision.** Use the reason-specific count to test B2. If only a small share of the original preemptions are attributable to KV-cache allocation, revisit the mechanism. See the [B4 answer](partB/answers.md#b4--confirm-the-preemption-cause).
+
+## 2026-12-12 · Part C · Choose a first test for conversational tone
+
+**Hypothesis.** A short style instruction may improve conversational tone while preserving meaning. A blind comparison can test that assumption directly in Hindi and Kannada.
+
+**Experiment.** Compared prompt engineering, synthetic SFT, and a ≤1B rewriter against the GPU window, reviewer coverage, and three-week launch review. Estimated the review load for a paired pilot and a separate held-out evaluation.
+
+**Result.** Three rounds of 40 development pairs at two minutes per pair require four reviewer hours. The 100 held-out pairs require another 3 hours 20 minutes. The prompt trial fits the reviewer budget and needs one generation pass per served reply. SFT adds a training-data review burden and a rewriter adds inference and meaning-preservation checks. Model quality and serving latency still require measurement.
+
+**Revision.** Test prompting first. Apply separate stop and launch thresholds for each reviewed language and defer sign-off for the other four until native review is available. The [decision memo](partC/memo.md) records the proposed day-one test and thresholds.
+
+## 2026-12-12 · Part C · Revise the evaluation budget
+
+**Hypothesis.** A fresh week-one comparison can distinguish a weak style instruction from one worth evaluating for release.
+
+**Experiment.** Recalculated reviewer time for a second pilot round with examples, a 40-pair comparison per language at the end of week 1, and a separate 50-pair final evaluation.
+
+**Result.** The week-one plan uses 7 h 20 min including example writing and scoring guidance, leaving 2 h 40 min within the weekly allowance. Final scoring takes another 3 h 20 min across Hindi and Kannada. These are planning estimates.
+
+**Revision.** Use the larger week-one sample, flag new and shared critical errors separately, and limit automated checks in the other four languages to verifiable features such as required quantities and formatting.
+
+**Review follow-up.** Verified the six-language synthetic-data estimate (600 pairs × 2 minutes = 20 hours). Clarified the round-two comparison and freeze point, defined critical errors for routine and sensitive replies, and added a sample and failure check for automated screening. The per-language cost and quality figures remain planning assumptions until measured.
+
+**Final clarification.** The 80 fresh week-one comparisons are the kill check (40 per language), counted once. Each language needs its own held-out human review to ship the new style. Tamil, Telugu, Bengali, and Marathi keep the current style pending that review. Local automated checks use explicit expected values and formatting, with a seeded quantity change to test detection.

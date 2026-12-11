@@ -1,0 +1,15 @@
+# Part C · Conversational replies in six languages
+
+**Recommendation.** Test (c) prompt engineering first for Flam’s multilingual assistant. It can improve tone in one model pass. For (a), reviewing even 100 synthetic training pairs per language takes 6 × 100 × 2 minutes = 20 hours, with qualified coverage for only Hindi and Kannada. Option (b), a ≤1B rewriter, adds inference latency and another opportunity to alter instructions.
+
+**Assumptions.** Assume the main model fits on one A100-80GB. Everyday politeness suits routine questions. Sensitive replies need tact and precision. A critical error changes a required fact, quantity, step, or safety warning.
+
+**First experiment on day 1.** Use 20 prompts per reviewed language, including sensitive cases. Compare baseline with a language-specific style instruction under identical decoding settings. Hide labels and randomize order. The reviewer scores which reply best suits the situation (or ties) and checks both for critical errors. In round two, compare the instruction alone with the same instruction plus two reviewer-written examples. Staging the comparisons isolates the contribution of examples. Freeze the preferred variant after round two.
+
+**Back-of-envelope arithmetic.** Week 1 uses two reviewer hours for examples and scoring guidance. At two minutes per pair, two exploratory rounds of 40 pairs plus the 80 fresh pairs for the week-1 kill check take 5 h 20 min, leaving 2 h 40 min for failure analysis and borderline cases. Use the A100 only to generate test replies in weeks 1–2. Reviewer time limits the trial. At an illustrative 500 added tokens per request, 1,000 requests add 500,000 input tokens. Measure token counts and time to first token per language. Training and external API costs are zero for this trial.
+
+**Kill criterion.** Split those 80 pairs evenly between Hindi and Kannada. Compare the frozen variant with baseline. Stop for that language below 22/40 wins (55%) or if a new critical error recurs. Clearing 22/40 keeps a language in testing. The week-3 held-out evaluation determines launch.
+
+**Success metric.** For week-3 launch review, require at least 35 wins in 50 separate held-out pairs per language (70%, ties included) and zero new critical errors. The reviewer rechecks flagged cases against the source and counts unresolved cases as errors. Score sensitive cases for appropriate tone and intact warnings. Escalate shared critical errors before release. Report wins, ties, losses, and a 95% interval for win share to show sampling uncertainty. Scoring both languages takes 3 h 20 min. Ship the new style independently for each passing language. If only Hindi passes, only Hindi ships it.
+
+**Unreviewed languages.** For Tamil, Telugu, Bengali, and Marathi, run local automated checks on 20 cases each against expected quantities, exact URLs, code fragments, and required formatting. Seed a changed quantity. If the checker misses it, discard its quantity results until fixed. Each language keeps its current style until a qualified speaker verifies it meets the same launch criteria.
