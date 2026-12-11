@@ -1,0 +1,9 @@
+english: 1012 messages, 21901 words, 27044 tokens
+  Tokens per word: 1.234829
+  Tokens per matched message: 26.723320
+hindi: 1012 messages, 25643 words, 200688 tokens
+  Tokens per word: 7.826229
+  Tokens per matched message: 198.308300
+Hindi/English gap per word: 6.337903x
+Hindi/English gap per matched message: 7.420796x
+Change in ratio (per message minus per word): +1.082893x

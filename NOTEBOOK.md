@@ -1,0 +1,171 @@
+# Experiment notebook
+
+## 2026-12-11 · A-00 · Starter baseline
+
+**Hypothesis.** The original script with the supplied samples and GPT-2 will reproduce the displayed values in `REPORT_v0.md`.
+
+**Setup.** Python 3.11.9 and `tiktoken` 0.12.0. Exact installed package versions are in `partA/requirements-baseline.txt`. The script, report, and two samples were verified byte-for-byte against the starter archive. The first dependency install and a rerun using the default tokenizer cache encountered DNS errors. An approved download primed the project-local cache below.
+
+**Experiment.** From the submission root in PowerShell, with the virtual environment installed and the tokenizer cache populated:
+
+```powershell
+$env:TIKTOKEN_CACHE_DIR = (Join-Path (Get-Location) '.venv/tiktoken-cache')
+& ./.venv/Scripts/python.exe -B partA/starter_kit/fertility.py --corpus eng=partA/starter_kit/corpus_sample/eng_sample.txt --corpus hin=partA/starter_kit/corpus_sample/hin_sample.txt --tokenizer gpt2
+```
+
+**Result.** English returned 1.27 tokens per word and 0.226 tokens per code point. Hindi returned 7.45 and 1.579, respectively. The script printed a Hindi-to-English fertility ratio of 5.89×. All displayed values match the starter report. Raw output is in `partA/results/A-00.txt`.
+
+**Revision.** Keep A-00 as the reference for controlled comparisons. The result reproduces the starter measurements on the supplied samples. The report's routing and serving-cost inferences still need evidence.
+
+## 2026-12-11 · A.1 · Ten-row dev check
+
+**Hypothesis.** The first ten original FLORES-200 dev IDs can be exported with one nonblank translation per language and the same source text after trimming.
+
+**Experiment.** From the submission root:
+
+```powershell
+& ./.venv/Scripts/python.exe partA/prepare_corpus.py --archive .venv/flores200.tar.gz --split dev --limit 10 --output partA/data/flores200_dev_smoke.csv
+```
+
+**Result.** 10 of 10 IDs retained. A separate CSV read-back verified IDs 1–10 and all 40 cells against their original archive lines. Rows 1, 5, and 10 were spot-checked for shared subject matter. The Tamil text at ID 1 appears to end before all of the English source detail is conveyed.
+
+**Revision.** Proceed with devtest after the structural checks passed. Document translation variation as a limitation and keep the benchmark text as released apart from edge whitespace.
+
+## 2026-12-11 · A.1 · Full devtest corpus
+
+**Hypothesis.** The same preparation will retain the 1,012 original devtest IDs with aligned, nonblank text in all four languages.
+
+**Experiment.**
+
+```powershell
+& ./.venv/Scripts/python.exe partA/prepare_corpus.py --archive .venv/flores200.tar.gz --split devtest --output partA/data/flores200_devtest.csv
+```
+
+**Result.** 1,012 of 1,012 IDs retained, zero dropped. A separate CSV read-back verified IDs 1–1,012 and all 4,048 text cells against their source lines after trimming. Archive and corpus hashes, domain counts, and preparation details are in [the corpus notes](partA/data/README.md).
+
+**Revision.** Use this devtest CSV as the common input for the corrected tokenizer comparison.
+
+## 2026-12-11 · A-01 · Repeated spaces in word counting
+
+**Hypothesis.** Splitting on a literal space creates an empty field when two spaces appear together. Counting that field as a word lowers the tokens-per-word result for affected lines.
+
+**Experiment.** Run the starter analysis on `i  like tea.` first, then on the original English and Hindi files. The audit runner compares the original source with an in-memory variant that changes only `line.split(" ")` to `line.split()`. Both use the same GPT-2 encoder, input text, preprocessing, and per-line averaging.
+
+```powershell
+$env:TIKTOKEN_CACHE_DIR = (Join-Path (Get-Location) '.venv/tiktoken-cache')
+& ./.venv/Scripts/python.exe -B partA/a2_01_word_count.py
+```
+
+**Result.** The toy line stayed at 5 tokens. Its word count fell from 4 to 3, so its fertility rose from 1.250000 to 1.666667. The same effect appeared on English sample line 7 (10 tokens, 8 → 7 words) and Hindi sample line 10 (45 tokens, 6 → 5 words).
+
+| Measurement | Original | Corrected | Corrected minus original |
+|---|---:|---:|---:|
+| English mean tokens per word | 1.265206 | 1.283063 | +0.017857 |
+| Hindi mean tokens per word | 7.448452 | 7.598452 | +0.150000 |
+| Hindi/English fertility ratio | 5.887148 | 5.922121 | +0.034973 |
+
+Mean tokens per code point stayed at 0.225636 for English and 1.579108 for Hindi. The smaller word denominator increased fertility on both affected lines while the unchanged text and token count kept the code-point metric fixed. [Raw output](partA/results/A-01.txt)
+
+**Revision.** Use whitespace splitting for word counts in the corrected analysis. This bug slightly suppressed the reported gap on these samples. Its effect does not account for the large gap.
+
+## 2026-12-11 · A-02 · Lowercasing
+
+**Hypothesis.** Lowercasing could change how GPT-2 tokenizes English words or acronyms. The effect on the English average could alter the Hindi/English ratio. The direction is unknown before the run.
+
+**Experiment.** Compare A-00 with an in-memory variant that removes only `line = line.lower()`. Both runs use the original starter files, GPT-2, and the original word-counting and averaging rules.
+
+```powershell
+$env:TIKTOKEN_CACHE_DIR = (Join-Path (Get-Location) '.venv/tiktoken-cache')
+& ./.venv/Scripts/python.exe -B partA/a2_02_lowercasing.py
+```
+
+**Result.** With original casing, English lines 2, 6, and 10 each used one fewer token (9 → 8, 11 → 10, and 13 → 12). The other seven English lines had the same token counts. All ten Hindi lines were textually identical with or without lowercasing.
+
+| Measurement | Lowercased | Original casing | Change |
+|---|---:|---:|---:|
+| English mean tokens per word | 1.265206 | 1.229329 | −0.035877 |
+| Hindi mean tokens per word | 7.448452 | 7.448452 | 0 |
+| English mean tokens per code point | 0.225636 | 0.219562 | −0.006074 |
+| Hindi mean tokens per code point | 1.579108 | 1.579108 | 0 |
+| Hindi/English fertility ratio | 5.887148 | 6.058958 | +0.171810 |
+
+The English average fell while the Hindi average stayed fixed, so the ratio rose. [Raw output](partA/results/A-02.txt)
+
+**Revision.** Preserve source casing for the corrected comparison of inputs as written. Lowercasing measurably affects this audit, though on these samples it slightly masks the gap. The direction and magnitude may differ on the aligned evaluation corpus.
+
+## 2026-12-11 · A-03 · NFC normalization
+
+**Hypothesis.** NFC can make canonically equivalent spellings use the same Unicode representation. If the starter lines already use that form, removing the NFC step should have no effect on the report.
+
+**Experiment.** Check precomposed `café` and `cafe` followed by a combining accent. Then compare A-00 with an in-memory variant that removes only the NFC normalization statement. Both runs keep the starter samples, GPT-2, lowercasing, and the original counting and averaging rules fixed.
+
+```powershell
+$env:TIKTOKEN_CACHE_DIR = (Join-Path (Get-Location) '.venv/tiktoken-cache')
+& ./.venv/Scripts/python.exe -B partA/a2_03_nfc.py
+```
+
+**Result.** The precomposed example stayed at 4 code points and 3 tokens. NFC converted the combining-accent example from 5 code points and 4 tokens to the same 4 code points and 3 tokens. Turning NFC off changed none of the 20 starter lines or their token counts. English stayed at 1.265206 tokens per word and 0.225636 tokens per code point. Hindi stayed at 7.448452 and 1.579108, respectively. The Hindi/English fertility ratio stayed at 5.887148. [Raw output](partA/results/A-03.txt)
+
+**Revision.** Classify NFC as a defensible normalization choice with zero measured effect on the starter report. Document the normalization policy consistently when comparing tokenizers.
+
+**Follow-up demo.** With the same tokenizer cache, run `./.venv/Scripts/python.exe -B partA/a2_03_nfc_demo.py`. With one space between words in every version, plain `cafe` and precomposed `café` each stayed at 9 tokens. The version with the combining accent went from 32 to 31 code points and 11 to 9 tokens after NFC.
+
+## 2026-12-11 · A-04 · Denominator check on aligned messages
+
+**Hypothesis.** Tokens per word and tokens per matched message can give different Hindi/English ratios when translations differ in word count.
+
+**Experiment.** Use all 1,012 matched English and Hindi messages in the A.1 devtest CSV. Preserve casing, apply NFC consistently, count whitespace-separated words with `split()`, and encode each text once with GPT-2. Keep the resulting token counts fixed. Divide each language's token total by its total words for the pooled per-word measure, then by 1,012 for the per-message measure.
+
+```powershell
+$env:TIKTOKEN_CACHE_DIR = Join-Path (Get-Location) '.venv/tiktoken-cache'
+& ./.venv/Scripts/python.exe -B partA/a2_04_denominator.py
+```
+
+| Language | Messages | Words | Tokens | Tokens per word | Tokens per matched message |
+|---|---:|---:|---:|---:|---:|
+| English | 1,012 | 21,901 | 27,044 | 1.234829 | 26.723320 |
+| Hindi | 1,012 | 25,643 | 200,688 | 7.826229 | 198.308300 |
+
+**Result.** The Hindi/English ratio rose from 6.337903× per word to 7.420796× per message, a difference of 1.082893 in the ratio. The per-word calculation divides by more words in Hindi than in English. The per-message calculation divides both token totals by the same count of aligned IDs. Both ratios use the same inputs and token counts. The old report's 5.89× came from different samples and a per-line average, so this delta is between the two A-04 calculations. [Summary](partA/results/A-04.txt) · [Per-message counts](partA/results/A-04-counts.csv)
+
+**Revision.** Use tokens per matched message to compare input-token budgets for equivalent content. A whole-request serving-cost estimate also needs evidence on generated tokens and serving performance.
+
+## 2026-12-11 · A-04b · Hyphen-splitting sensitivity check
+
+**Hypothesis.** Counting hyphen-separated parts as words will change tokens per word. Tokens per message should remain fixed.
+
+**Experiment.** Reuse the 2,024 saved GPT-2 counts from A-04 and the same English and Hindi corpus rows. For word counting only, compare `text.split()` with `text.replace("-", " ").split()`. The second rule splits on ASCII hyphens and whitespace. The script's `--word-count-only` option reproduces this run. Run from the submission root:
+
+```powershell
+& ./.venv/Scripts/python.exe -B partA/a2_04b_hyphen_sensitivity.py --word-count-only
+```
+
+**Result.** English ID 1 went from 15 to 18 words with its original 25 tokens. English word counts changed on 120 of 1,012 messages (21,901 → 22,037 words total), and Hindi counts changed on 150 (25,643 → 25,811). The Hindi/English ratio per word fell from 6.337903× to 6.335751× (−0.002152 in the ratio). The per-message ratio stayed at 7.420796×. Both word totals rose by similar proportions, so their effects on the ratio nearly canceled. [Historical raw output](partA/results/A-04b-word-count-only.txt)
+
+**Revision.** Keep the explicitly defined whitespace-word metric for the main comparison. Treat hyphen splitting as a sensitivity check.
+
+## 2026-12-11 · A-04b rerun · Split, rejoin, and re-encode
+
+**Hypothesis.** Rewriting the input with spaces in place of ASCII hyphens can change GPT-2 token counts as well as the word count.
+
+**Experiment.** Keep the same 1,012 matched IDs and A-04's NFC and casing policies. Apply `text.replace("-", " ").split()`, count the parts, rejoin them with one space, and encode that rewritten sentence with GPT-2. This also collapses repeated whitespace. Compare against the original A-04 counts.
+
+```powershell
+$env:TIKTOKEN_CACHE_DIR = Join-Path (Get-Location) '.venv/tiktoken-cache'
+& ./.venv/Scripts/python.exe -B partA/a2_04b_hyphen_sensitivity.py
+```
+
+**Result.** For English ID 1, words rose from 15 to 18 and tokens fell from 25 to 21. Across the full corpus, English words rose from 21,901 to 22,037 and tokens fell from 27,044 to 26,869. Hindi words rose from 25,643 to 25,811 and tokens fell from 200,688 to 200,498. The Hindi/English ratio rose from 6.337903× to 6.370979× per word and from 7.420796× to 7.462057× per message. English lost a larger fraction of its original tokens, so the per-message gap widened. [Raw output](partA/results/A-04b.txt)
+
+**Revision.** Interpret this as the combined effect of replacing ASCII hyphens and collapsing whitespace in the tokenizer input.
+
+## A2 handoff to A3
+
+| Check | Evidence | Takeaway |
+|---|---|---|
+| 1. Word counting | A-01 | Literal-space splitting counted empty fields and slightly understated fertility in both starter samples. |
+| 2. Lowercasing | A-02 | Preserving casing changed three English token counts and widened the starter ratio from 5.887148× to 6.058958×. |
+| 3. NFC | A-03 | NFC had zero effect on the starter samples and made equivalent spellings consistent in the demo. |
+| 4. Denominator | A-04 and A-04b | The main GPT-2 comparison gave 6.337903× per word and 7.420796× per matched message. Rewriting hyphens and whitespace moved the per-message ratio to 7.462057×. |
+
+For A3, preserve casing, apply NFC consistently, and report tokens per whitespace-separated word and per matched message. Use the aligned message count to compare input-token budgets for equivalent content.

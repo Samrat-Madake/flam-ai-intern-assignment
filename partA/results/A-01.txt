@@ -1,0 +1,10 @@
+'i  like tea.': 5 tokens, 4 -> 3 words
+Tokens per word: 1.250000 -> 1.666667
+
+eng line 7: 10 tokens, 8 -> 7 words
+eng mean tokens per word: 1.265206 -> 1.283063 (delta +0.017857)
+eng mean tokens per code point: 0.225636 -> 0.225636
+hin line 10: 45 tokens, 6 -> 5 words
+hin mean tokens per word: 7.448452 -> 7.598452 (delta +0.150000)
+hin mean tokens per code point: 1.579108 -> 1.579108
+Hindi/English fertility ratio: 5.887148 -> 5.922121 (delta +0.034973)

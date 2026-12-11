@@ -1,0 +1,17 @@
+eng line 2: 9 -> 8 tokens (-1) | The Quarterly Review meeting moved to Thursday.
+eng line 6: 11 -> 10 tokens (-1) | NASA and ISRO announced a joint mission update.
+eng line 10: 13 -> 12 tokens (-1) | The GPU cluster ran out of memory during the night job.
+
+eng: casing differs on 10/10 lines; token counts differ on 3/10.
+
+eng mean tokens per word: 1.265206 -> 1.229329 (delta -0.035877)
+
+eng mean tokens per code point: 0.225636 -> 0.219562 (delta -0.006074)
+
+hin: casing differs on 0/10 lines; token counts differ on 0/10.
+
+hin mean tokens per word: 7.448452 -> 7.448452 (delta +0.000000)
+
+hin mean tokens per code point: 1.579108 -> 1.579108 (delta +0.000000)
+
+Hindi/English fertility ratio: 5.887148 -> 6.058958 (delta +0.171810)

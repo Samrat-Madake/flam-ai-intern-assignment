@@ -1,0 +1,9 @@
+'caf\xe9' -> 'caf\xe9': code points 4 -> 4, GPT-2 tokens 3 -> 3
+'cafe\u0301' -> 'caf\xe9': code points 5 -> 4, GPT-2 tokens 4 -> 3
+eng: 10 lines; changed text IDs []; changed token count IDs []
+eng mean tokens per word (NFC on -> off): 1.265206 -> 1.265206 (delta +0.000000)
+eng mean tokens per code point (NFC on -> off): 0.225636 -> 0.225636 (delta +0.000000)
+hin: 10 lines; changed text IDs []; changed token count IDs []
+hin mean tokens per word (NFC on -> off): 7.448452 -> 7.448452 (delta +0.000000)
+hin mean tokens per code point (NFC on -> off): 1.579108 -> 1.579108 (delta +0.000000)
+Hindi/English fertility ratio: 5.887148 -> 5.887148 (delta +0.000000)

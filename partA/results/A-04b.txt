@@ -1,0 +1,13 @@
+English ID 1: 15 -> 18 words; 25 -> 21 GPT-2 tokens
+english: 120/1012 word counts changed; 120/1012 token counts changed
+  Total words: 21901 -> 22037
+  Total tokens: 27044 -> 26869
+  Tokens per word: 1.234829 -> 1.219268
+  Tokens per message: 26.723320 -> 26.550395
+hindi: 150/1012 word counts changed; 156/1012 token counts changed
+  Total words: 25643 -> 25811
+  Total tokens: 200688 -> 200498
+  Tokens per word: 7.826229 -> 7.767928
+  Tokens per message: 198.308300 -> 198.120553
+Hindi/English ratio per word: 6.337903x -> 6.370979x
+Hindi/English ratio per message: 7.420796x -> 7.462057x
