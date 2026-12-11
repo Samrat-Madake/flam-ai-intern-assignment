@@ -1,0 +1,4 @@
+# Preserve original starter bytes and reproducible CSV hashes on checkout.
+partA/starter_kit/** -text
+partA/data/*.csv text eol=lf
+partA/results/*-counts.csv text eol=lf
