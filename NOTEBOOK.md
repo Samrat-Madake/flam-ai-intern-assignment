@@ -245,3 +245,43 @@ IndicBERT v2 used about 84% fewer Hindi tokens, 92% fewer Kannada tokens, and 93
 **Revision.** Use tokens per matched message as the headline for input budgeting. The translated benchmark text is a controlled comparison, and the results describe these tokenizer configurations on this split. Zero unknown tokens does not establish that built-in normalization preserves every detail. Whole-request cost, reply quality, and production routing still require evidence from candidate generative models and representative traffic.
 
 [Full metric summary](partA/results/A-06-devtest-summary.csv) · [Per-message counts](partA/results/A-06-devtest-counts.csv)
+
+## 2026-12-11 · B1 · KV-cache capacity and benchmark check
+
+**Hypothesis.** The KV-cache capacity estimated from the model spec should agree with the observed utilization and preemption pattern in the long-context benchmark.
+
+**Experiment.** Calculate capacity by hand using the starter kit's `bench/model_spec.md`. The per-token cache is 28 layers × 8 KV heads × 128 numbers × 2 for key and value × 2 bytes for FP16 = 114,688 bytes. At 4,096 tokens, one full sequence needs 469,762,048 bytes. With decimal GB, the available budget is 24 × 0.92 − 8.40 for FP16 weights − 1.60 for runtime overhead = 12.08 GB. Divide by the per-sequence footprint and round down to 25. Then compare the estimate with the 3,584-prompt-token and 512-output-token rows in `bench/bench_log.csv`.
+
+**Result.** Batch 24 is predicted to use 11.27 GB, or 93.3% of the estimated cache budget. The measured peak was 93%, with zero preemptions. Batch 32 would need 15.03 GB to hold all full-length caches at once. The log recorded 97% peak utilization and seven sequences preempted at least once. Batch 48 also reached 97%, with 23 preempted sequences.
+
+**Revision.** Use 25 as the estimated number of concurrently resident full-length sequences. The sweep supports that estimate with observations at batches 24 and 32. It did not test batch 25. See the [B1 calculations](partB/answers.md#b1--kv-cache-capacity).
+
+## 2026-12-11 · B2 · Throughput drop in the long-context sweep
+
+**Hypothesis.** Throughput falls when growing KV caches put enough pressure on GPU memory to trigger preemption.
+
+**Experiment.** Compare `reported_tok_s`, `wall_clock_s`, `kv_cache_util`, and `preempted_seqs` across the long-context rows in the starter kit's benchmark log. Compare the observed pressure with the B1 capacity estimate.
+
+**Result.** Batch 24 delivered 1,607.4 reported tokens/s at 93% peak cache utilization with zero preempted sequences. Batch 32 dropped to 1,384.0 tokens/s (down 13.9%) at 97% utilization with seven preempted sequences. Batch 48 dropped to 1,298.5 tokens/s (down 19.2% from batch 24) at 97% utilization with 23 preempted sequences. Wall time rose from 61.16 s to 94.71 s and 151.41 s, respectively.
+
+**Revision.** Predict that capping active long-context requests at 24 will reduce KV-pressure preemptions from seven to about zero in a repeat of the 32-request run. The active caches would require about 11.27 GB at full length, or 93.3% of the estimated budget, with eight requests initially queued. Validate with the same arrivals and include queue time when measuring the result. This is a prediction based on the existing log. See the [B2 analysis](partB/answers.md#b2--throughput-drops-under-kv-cache-pressure).
+
+## 2026-12-11 · B3 · Check what the throughput counter counts
+
+**Hypothesis.** The harness counter `reported_tok_s` includes prompt and reply tokens. The reply-only rate should agree when calculated from either raw token counts or the reply share of the reported rate.
+
+**Experiment.** For the batch-24 long-prompt row, first divide 24 × 512 generated tokens by 61.16 s. Then multiply the logged 1,607.4 tokens/s by the reply share, 512 ÷ (3,584 + 512) = 1/8. Use output counts and wall time to compare the batch-16 short and long rows and to check the batch-48 projection.
+
+**Result.** The two batch-24 methods give 200.916 and 200.925 reply tokens/s, respectively. Both round to 200.9. At batch 16, short prompts delivered about 294.5 reply tokens/s and long prompts about 163.9 despite the higher combined rate for the long workload. The measured long-prompt batch-48 run delivered 162.3 reply tokens/s.
+
+**Revision.** Label the harness rate as combined prompt-and-reply throughput and report reply goodput separately. Use about 201 reply tokens/s as the best observed long-prompt rate per L4 in this sweep. The batch-16 comparison changes both prompt and reply lengths. For batch 48, use the measured 162.3 reply tokens/s instead of the linear projection. See the [B3 calculations](partB/answers.md#b3--reply-token-goodput).
+
+## 2026-12-11 · B4 · Test the cause of preemption
+
+**Hypothesis.** KV-cache allocation pressure accounts for most or all of the seven preempted sequences in the long-context batch-32 run.
+
+**Experiment.** Repeat the 32-request run with and without the 24-active-request cap, using 3,584 prompt tokens and 512 generated tokens per request in both runs. Count distinct requests preempted at least once because the scheduler could not allocate a GPU KV-cache block.
+
+**Result.** The existing log records seven distinct preempted sequences in the original run. It gives no breakdown by cause. The predicted KV-related counts are about seven without the active-request cap and about zero with it. The paired rerun is pending.
+
+**Revision.** Use the reason-specific count to test B2. If only a small share of the original preemptions are attributable to KV-cache allocation, revisit the mechanism. See the [B4 answer](partB/answers.md#b4--confirm-the-preemption-cause).
