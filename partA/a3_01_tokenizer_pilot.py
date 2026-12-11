@@ -1,4 +1,4 @@
-"""Compare five tokenizers on the ten aligned FLORES-200 dev messages."""
+"""Compare tokenizers on the aligned FLORES-200 dev pilot or full devtest split."""
 
 import argparse
 import csv
@@ -26,7 +26,7 @@ TOKENIZER_FILES = (
 )
 
 
-def load_encoders(cache_dir, local_files_only, revisions):
+def load_encoders(cache_dir, local_files_only, revisions, candidates):
     gpt2 = tiktoken.get_encoding("gpt2")
 
     def encode_gpt2(text):
@@ -36,7 +36,8 @@ def load_encoders(cache_dir, local_files_only, revisions):
         return ids, pieces, 0
 
     yield "gpt2", "tiktoken:gpt2", version("tiktoken"), encode_gpt2
-    for name, repo in CANDIDATES.items():
+    for name in candidates:
+        repo = CANDIDATES[name]
         revision = revisions.get(name)
         if revision is None:
             if local_files_only:
@@ -70,24 +71,31 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache-dir", required=True, type=Path)
     parser.add_argument("--offline", action="store_true")
+    parser.add_argument("--split", choices=("dev", "devtest"), default="dev")
     args = parser.parse_args()
 
-    with (PART_A / "data/flores200_dev_smoke.csv").open(encoding="utf-8", newline="") as source:
+    pilot = args.split == "dev"
+    filename = "flores200_dev_smoke.csv" if pilot else "flores200_devtest.csv"
+    expected_messages = 10 if pilot else 1012
+    with (PART_A / "data" / filename).open(encoding="utf-8", newline="") as source:
         messages = list(csv.DictReader(source))
-    if [row["id"] for row in messages] != [str(i) for i in range(1, 11)]:
-        raise SystemExit("Expected FLORES-200 dev IDs 1–10.")
+    if [row["id"] for row in messages] != [str(i) for i in range(1, expected_messages + 1)]:
+        raise SystemExit(f"Expected FLORES-200 {args.split} IDs 1 through {expected_messages}.")
     texts = [
         (row["id"], language, unicodedata.normalize("NFC", row[language]))
         for language in LANGUAGES for row in messages
     ]
     if any(not text.split() for _, _, text in texts):
-        raise SystemExit("Pilot messages must be complete in all four languages.")
+        raise SystemExit("Messages must be complete in all four languages.")
 
     results = PART_A / "results"
     revision_file = results / "A-05-tokenizer-revisions.json"
     pinned = json.loads(revision_file.read_text(encoding="utf-8")) if revision_file.exists() else {}
+    if not pilot and "indicbert-v2" not in pinned:
+        raise SystemExit("The full run requires the IndicBERT v2 revision from the pilot.")
+    candidates = CANDIDATES if pilot else ("indicbert-v2",)
     revisions, details, summary = {}, [], []
-    for name, repo, revision, encode in load_encoders(args.cache_dir, args.offline, pinned):
+    for name, repo, revision, encode in load_encoders(args.cache_dir, args.offline, pinned, candidates):
         if name != "gpt2":
             revisions[name] = revision
         english_tokens = None
@@ -99,13 +107,15 @@ def main():
                 ids, pieces, unknowns = encode(text)
                 if not ids:
                     raise SystemExit(f"{name} returned no tokens for {language} ID {message_id}.")
-                rows.append({
+                record = {
                     "tokenizer": name, "language": language, "id": message_id,
                     "words": len(text.split()), "code_points": len(text),
                     "utf8_bytes": len(text.encode("utf-8")), "tokens": len(ids),
-                    "unknown_tokens": unknowns, "token_ids": json.dumps(ids),
-                    "pieces": json.dumps(pieces, ensure_ascii=False),
-                })
+                    "unknown_tokens": unknowns,
+                }
+                if pilot:
+                    record.update(token_ids=json.dumps(ids), pieces=json.dumps(pieces, ensure_ascii=False))
+                rows.append(record)
             details.extend(rows)
             tokens = sum(row["tokens"] for row in rows)
             words = sum(row["words"] for row in rows)
@@ -126,11 +136,13 @@ def main():
                     sum(row["tokens"] / row["code_points"] for row in rows) / len(rows), 6
                 ),
             })
-        print(f"{name}: {repo} at {revision}, 40 encodings")
+        print(f"{name}: {repo} at {revision}, {expected_messages * len(LANGUAGES)} encodings")
 
-    write_csv(results / "A-05-pilot-summary.csv", summary)
-    write_csv(results / "A-05-pilot-counts.csv", details)
-    revision_file.write_text(json.dumps(revisions, indent=2) + "\n", encoding="utf-8")
+    run_name = "A-05-pilot" if pilot else "A-06-devtest"
+    write_csv(results / f"{run_name}-summary.csv", summary)
+    write_csv(results / f"{run_name}-counts.csv", details)
+    if pilot:
+        revision_file.write_text(json.dumps(revisions, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

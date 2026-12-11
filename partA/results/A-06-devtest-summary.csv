@@ -1,0 +1,9 @@
+tokenizer,source,revision,language,messages,total_tokens,tokens_per_message,tokens_per_word,ratio_to_english,utf8_bytes_per_token,messages_with_unknown_tokens,messages_with_unknown_tokens_pct,mean_tokens_per_code_point
+gpt2,tiktoken:gpt2,0.12.0,english,1012,27044,26.72332,1.234829,1.0,4.884485,0,0.0,0.207002
+gpt2,tiktoken:gpt2,0.12.0,hindi,1012,200688,198.3083,7.826229,7.420796,1.681411,0,0.0,1.52919
+gpt2,tiktoken:gpt2,0.12.0,kannada,1012,367366,363.009881,22.817764,13.584011,1.021709,0,0.0,2.659726
+gpt2,tiktoken:gpt2,0.12.0,tamil,1012,420171,415.188735,25.047452,15.53657,1.003484,0,0.0,2.723768
+indicbert-v2,ai4bharat/IndicBERTv2-MLM-only,8598f13fe52443bc3fc054fcd665944560145b5c,english,1012,27078,26.756917,1.236382,1.0,4.878351,0,0.0,0.207135
+indicbert-v2,ai4bharat/IndicBERTv2-MLM-only,8598f13fe52443bc3fc054fcd665944560145b5c,hindi,1012,31661,31.285573,1.234684,1.169252,10.657876,0,0.0,0.243355
+indicbert-v2,ai4bharat/IndicBERTv2-MLM-only,8598f13fe52443bc3fc054fcd665944560145b5c,kannada,1012,29715,29.362648,1.845652,1.097385,12.631365,0,0.0,0.21671
+indicbert-v2,ai4bharat/IndicBERTv2-MLM-only,8598f13fe52443bc3fc054fcd665944560145b5c,tamil,1012,28439,28.101779,1.69532,1.050262,14.825943,0,0.0,0.185639

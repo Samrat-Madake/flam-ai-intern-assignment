@@ -179,7 +179,7 @@ For A3, preserve casing, apply NFC consistently, and report tokens per whitespac
 ```powershell
 & ./.venv/Scripts/python.exe -m pip install -r partA/requirements-a3.txt
 $env:TIKTOKEN_CACHE_DIR = Join-Path (Get-Location) '.venv/tiktoken-cache'
-& ./.venv/Scripts/python.exe -B partA/a3_01_tokenizer_pilot.py --cache-dir .venv/hf-tokenizers
+& ./.venv/Scripts/python.exe -B partA/a3_01_tokenizer_pilot.py --cache-dir .venv/hf-tokenizers --split dev
 ```
 
 The first download attempt hit a Windows file-link permission error. Downloading tokenizer assets into revision-specific folders resolved that issue. Sarvam's loader also required protobuf. MuRIL's initial fast loader emitted a Mistral regex warning despite using a BERT WordPiece vocabulary. The slow MuRIL tokenizer gave identical IDs on all 40 inputs, so the recorded command now uses that implementation. Add `--offline` to rerun with a populated cache and the [recorded revisions](partA/results/A-05-tokenizer-revisions.json).
@@ -201,3 +201,47 @@ None of the tokenizers emitted an unknown token on these messages. IndicBERT v2 
 **Metrics.** The [summary CSV](partA/results/A-05-pilot-summary.csv) includes tokens per matched message, pooled tokens per whitespace word, language-to-English ratios of token sums, pooled UTF-8 bytes per token, the count and percentage of messages with unknown tokens, and the mean of per-message tokens per Unicode code point. The [per-message CSV](partA/results/A-05-pilot-counts.csv) includes the underlying counts, IDs, and pieces.
 
 **Revision.** Select IndicBERT v2 as the proposed second tokenizer for the GPT-2 comparison on devtest. Its small lead over MuRIL on ten messages is exploratory. IndicBERT v2 is a masked-language-model tokenizer used here as an input-token comparator. A production routing decision still needs evidence on a generative model's reply quality and serving performance.
+
+### Rerun either A3 comparison
+
+Run from the repo root in PowerShell with the A-05 environment and tokenizer caches populated:
+
+```powershell
+$env:TIKTOKEN_CACHE_DIR = Join-Path (Get-Location) '.venv/tiktoken-cache'
+
+# A-05: Five tokenizers on 10 matched dev messages
+& ./.venv/Scripts/python.exe -B partA/a3_01_tokenizer_pilot.py --cache-dir .venv/hf-tokenizers --offline --split dev
+
+# A-06: GPT-2 and IndicBERT v2 on 1,012 matched devtest messages
+& ./.venv/Scripts/python.exe -B partA/a3_01_tokenizer_pilot.py --cache-dir .venv/hf-tokenizers --offline --split devtest
+```
+
+## 2026-12-11 · A-06 · Full four-language devtest comparison
+
+**Hypothesis.** The large Indic-language GPT-2 token counts observed in the pilot will also appear on the separate devtest split, and IndicBERT v2 will narrow those gaps.
+
+**Experiment.** Encode all 1,012 matched devtest IDs in English, Hindi, Kannada, and Tamil with GPT-2 and the same pinned IndicBERT v2 revision as in the pilot. Preserve casing, spaces, and punctuation from the prepared corpus, apply NFC to both inputs, and omit added special tokens and truncation. Use the packages and tokenizer setup from A-05. From the submission root with both tokenizer caches populated:
+
+```powershell
+$env:TIKTOKEN_CACHE_DIR = Join-Path (Get-Location) '.venv/tiktoken-cache'
+& ./.venv/Scripts/python.exe -B partA/a3_01_tokenizer_pilot.py --cache-dir .venv/hf-tokenizers --offline --split devtest
+```
+
+**Result.** The run produced 8,096 encodings. These are the six agreed metrics, rounded for display:
+
+| Tokenizer | Language | Tokens/message | Tokens/word | Ratio to English | UTF-8 bytes/token | Messages with unknown tokens | Mean tokens/code point |
+|---|---|---:|---:|---:|---:|---:|---:|
+| GPT-2 | English | 26.72 | 1.23 | 1.00× | 4.88 | 0 (0%) | 0.207 |
+| GPT-2 | Hindi | 198.31 | 7.83 | 7.42× | 1.68 | 0 (0%) | 1.529 |
+| GPT-2 | Kannada | 363.01 | 22.82 | 13.58× | 1.02 | 0 (0%) | 2.660 |
+| GPT-2 | Tamil | 415.19 | 25.05 | 15.54× | 1.00 | 0 (0%) | 2.724 |
+| IndicBERT v2 | English | 26.76 | 1.24 | 1.00× | 4.88 | 0 (0%) | 0.207 |
+| IndicBERT v2 | Hindi | 31.29 | 1.23 | 1.17× | 10.66 | 0 (0%) | 0.243 |
+| IndicBERT v2 | Kannada | 29.36 | 1.85 | 1.10× | 12.63 | 0 (0%) | 0.217 |
+| IndicBERT v2 | Tamil | 28.10 | 1.70 | 1.05× | 14.83 | 0 (0%) | 0.186 |
+
+IndicBERT v2 used about 84% fewer Hindi tokens, 92% fewer Kannada tokens, and 93% fewer Tamil tokens than GPT-2, while English changed by about +0.13%. This narrows the gap by reducing Indic token counts with English almost constant. Hindi and English each round to about 1.23 tokens per whitespace word for IndicBERT v2, yet Hindi uses 17% more tokens per matched message. The word-based comparison masks that input-budget difference.
+
+**Revision.** Use tokens per matched message as the headline for input budgeting. The translated benchmark text is a controlled comparison, and the results describe these tokenizer configurations on this split. Zero unknown tokens does not establish that built-in normalization preserves every detail. Whole-request cost, reply quality, and production routing still require evidence from candidate generative models and representative traffic.
+
+[Full metric summary](partA/results/A-06-devtest-summary.csv) · [Per-message counts](partA/results/A-06-devtest-counts.csv)
