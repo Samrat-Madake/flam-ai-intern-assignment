@@ -169,3 +169,35 @@ $env:TIKTOKEN_CACHE_DIR = Join-Path (Get-Location) '.venv/tiktoken-cache'
 | 4. Denominator | A-04 and A-04b | The main GPT-2 comparison gave 6.337903× per word and 7.420796× per matched message. Rewriting hyphens and whitespace moved the per-message ratio to 7.462057×. |
 
 For A3, preserve casing, apply NFC consistently, and report tokens per whitespace-separated word and per matched message. Use the aligned message count to compare input-token budgets for equivalent content.
+
+## 2026-12-11 · A-05 · Five-tokenizer pilot
+
+**Hypothesis.** The multilingual and Indic-focused candidates may use fewer tokens for the Indic translations than GPT-2. Prefer candidates with no unknown-token messages, then compare absolute tokens per message and the ratios to English. Keep devtest for the final comparison.
+
+**Experiment.** Encode FLORES-200 dev IDs 1–10 in English, Hindi, Kannada, and Tamil with GPT-2, Sarvam-1, MuRIL, IndicBERT v2, and XLM-RoBERTa. All 200 encodings use NFC input with original case and punctuation. Each tokenizer retains its own built-in processing, with added special tokens and truncation disabled. Use Python 3.11.9 and the versions in [requirements-a3.txt](partA/requirements-a3.txt). From the submission root:
+
+```powershell
+& ./.venv/Scripts/python.exe -m pip install -r partA/requirements-a3.txt
+$env:TIKTOKEN_CACHE_DIR = Join-Path (Get-Location) '.venv/tiktoken-cache'
+& ./.venv/Scripts/python.exe -B partA/a3_01_tokenizer_pilot.py --cache-dir .venv/hf-tokenizers
+```
+
+The first download attempt hit a Windows file-link permission error. Downloading tokenizer assets into revision-specific folders resolved that issue. Sarvam's loader also required protobuf. MuRIL's initial fast loader emitted a Mistral regex warning despite using a BERT WordPiece vocabulary. The slow MuRIL tokenizer gave identical IDs on all 40 inputs, so the recorded command now uses that implementation. Add `--offline` to rerun with a populated cache and the [recorded revisions](partA/results/A-05-tokenizer-revisions.json).
+
+**Result.** Mean tokens per matched message:
+
+| Tokenizer | English | Hindi | Kannada | Tamil |
+|---|---:|---:|---:|---:|
+| GPT-2 | 27.7 | 212.1 | 376.1 | 403.0 |
+| Sarvam-1 | 34.2 | 39.5 | 47.0 | 39.6 |
+| MuRIL | 28.2 | 34.6 | 33.6 | 32.0 |
+| IndicBERT v2 | 27.9 | 34.1 | 32.2 | 31.1 |
+| XLM-RoBERTa | 30.1 | 40.5 | 43.1 | 43.3 |
+
+None of the tokenizers emitted an unknown token on these messages. IndicBERT v2 yielded the lowest candidate average in each language. Its ratios to English were 1.222222× for Hindi, 1.154122× for Kannada, and 1.114695× for Tamil. Sarvam-1's Hindi ratio was closer to 1 (1.154971×), even though it used more tokens for Hindi (39.5 vs. 34.1), because it also used more tokens for English (34.2 vs. 27.9).
+
+**Split check.** On Kannada ID 4, GPT-2 used 188 tokens, including three separate byte pieces for the opening letter. IndicBERT v2 used 19 tokens and kept the opening letter as one piece. It also retained the zero-width non-joiner as a continuation piece on that line. Sarvam used three byte-fallback pieces for that same character. Zero unknown tokens therefore describes this sample's observed fallback behavior and does not establish equivalent text handling across tokenizers.
+
+**Metrics.** The [summary CSV](partA/results/A-05-pilot-summary.csv) includes tokens per matched message, pooled tokens per whitespace word, language-to-English ratios of token sums, pooled UTF-8 bytes per token, the count and percentage of messages with unknown tokens, and the mean of per-message tokens per Unicode code point. The [per-message CSV](partA/results/A-05-pilot-counts.csv) includes the underlying counts, IDs, and pieces.
+
+**Revision.** Select IndicBERT v2 as the proposed second tokenizer for the GPT-2 comparison on devtest. Its small lead over MuRIL on ten messages is exploratory. IndicBERT v2 is a masked-language-model tokenizer used here as an input-token comparator. A production routing decision still needs evidence on a generative model's reply quality and serving performance.
