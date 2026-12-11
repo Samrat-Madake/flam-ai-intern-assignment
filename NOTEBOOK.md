@@ -240,7 +240,7 @@ $env:TIKTOKEN_CACHE_DIR = Join-Path (Get-Location) '.venv/tiktoken-cache'
 | IndicBERT v2 | Kannada | 29.36 | 1.85 | 1.10× | 12.63 | 0 (0%) | 0.217 |
 | IndicBERT v2 | Tamil | 28.10 | 1.70 | 1.05× | 14.83 | 0 (0%) | 0.186 |
 
-IndicBERT v2 used about 84% fewer Hindi tokens, 92% fewer Kannada tokens, and 93% fewer Tamil tokens than GPT-2, while English changed by about +0.13%. This narrows the gap by reducing Indic token counts with English almost constant. Hindi and English each round to about 1.23 tokens per whitespace word for IndicBERT v2, yet Hindi uses 17% more tokens per matched message. The word-based comparison masks that input-budget difference.
+IndicBERT v2 used about 84% fewer Hindi tokens, 92% fewer Kannada tokens, and 93% fewer Tamil tokens than GPT-2, while English changed by about +0.13%. This narrows the gap by reducing Indic token counts with English almost constant. With IndicBERT v2, Hindi averages 1.23 tokens per whitespace-separated word and English averages 1.24. Hindi still uses 17% more tokens per matched message. The word-based comparison masks that input-budget difference.
 
 **Revision.** Use tokens per matched message as the headline for input budgeting. The translated benchmark text is a controlled comparison, and the results describe these tokenizer configurations on this split. Zero unknown tokens does not establish that built-in normalization preserves every detail. Whole-request cost, reply quality, and production routing still require evidence from candidate generative models and representative traffic.
 
